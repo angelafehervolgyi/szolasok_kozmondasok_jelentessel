@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <title>Szólás-matching játék</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #cde5a9;
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+    #bg-svg {
+      position: fixed;
+      left: 0; top: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: -1;
+    }
+    .container {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 40px;
+      margin-top: 70px;
+      flex-wrap: wrap;
+    }
+    .column {
+      background: rgba(255,255,255,0.9);
+      border-radius: 18px;
+      padding: 22px;
+      min-width: 280px;
+      box-shadow: 0 0 18px #0002;
+      margin-bottom: 20px;
+    }
+    .column h2 {
+      text-align: center;
+      font-size: 1.2em;
+      margin-bottom: 10px;
+      color: #34660e;
+    }
+    .szolas, .jelentes {
+      margin-bottom: 12px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 2px solid #eee;
+      transition: background 0.2s, border 0.2s;
+      background: #fff;
+      font-size: 1em;
+    }
+    .szolas.selected, .jelentes.selected {
+      background: #fef89c;
+      border: 2px solid #ffe53b;
+    }
+    .szolas.disabled, .jelentes.disabled {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+    .pair-col {
+      background: rgba(255,255,255,0.92);
+      border-radius: 18px;
+      padding: 22px;
+      min-width: 320px;
+      box-shadow: 0 0 18px #0002;
+      margin-bottom: 20px;
+      flex: 1 1 320px;
+      max-width: 400px;
+    }
+    .pair-col h2 {
+      text-align: center;
+      font-size: 1.2em;
+      margin-bottom: 14px;
+      color: #34660e;
+    }
+    .pair-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .pair-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      background: #f5f7e2;
+      border-radius: 7px;
+      padding: 8px;
+      border: 2px solid #e3e9b1;
+      position: relative;
+    }
+    .pair-szolas {
+      font-weight: bold;
+      color: #365a0d;
+      margin-right: 12px;
+      min-width: 140px;
+    }
+    .pair-jelentes {
+      flex: 1 1 auto;
+      margin-right: 8px;
+    }
+    .pair-remove {
+      background: #f86c6c;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      font-size: 0.9em;
+      cursor: pointer;
+      padding: 3px 8px;
+      margin-left: 8px;
+      transition: background 0.2s;
+    }
+    .pair-remove:hover {
+      background: #e93c3c;
+    }
+    .pair-item.correct {
+      background: #cbf7cb !important;
+      border: 2px solid #32b432 !important;
+    }
+    .pair-item.incorrect {
+      background: #f7cbcb !important;
+      border: 2px solid #b43232 !important;
+    }
+    #check-btn, #next-btn {
+      display: block;
+      margin: 22px auto 0 auto;
+      padding: 13px 28px;
+      font-size: 1.15em;
+      background: #ffd660;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: background 0.2s;
+    }
+    #check-btn:disabled {
+      opacity: 0.7;
+      pointer-events: none;
+    }
+    #check-btn:hover { background: #ffe38b; }
+    #next-btn {
+      background: #b7e1ad;
+      margin-top: 10px;
+    }
+    #next-btn:hover { background: #8fd776; }
+    .info {
+      text-align: center;
+      color: #34660e;
+      margin-top: 18px;
+      font-size: 1.08em;
+      min-height: 28px;
+    }
+    @media (max-width: 900px) {
+      .container { flex-direction: column; align-items: center; gap: 18px; margin-top: 30px; }
+      .pair-col { max-width: 98vw; min-width: unset; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Vidéki házikó és háziállatok SVG háttér -->
+  <svg id="bg-svg" viewBox="0 0 1200 700">
+    <!-- Ég -->
+    <rect x="0" y="0" width="1200" height="700" fill="#cde5a9"/>
+    <!-- Fű -->
+    <rect x="0" y="600" width="1200" height="100" fill="#93c95a"/>
+    <!-- Felhők -->
+    <ellipse cx="220" cy="120" rx="70" ry="30" fill="#fff" opacity="0.7"/>
+    <ellipse cx="380" cy="90" rx="60" ry="22" fill="#fff" opacity="0.6"/>
+    <ellipse cx="1050" cy="80" rx="90" ry="38" fill="#fff" opacity="0.7"/>
+    <!-- Háttér házikó -->
+    <rect x="880" y="450" width="170" height="120" fill="#ffe6a3" stroke="#b48432" stroke-width="5"/>
+    <polygon points="870,460 965,400 1070,460" fill="#d97c17"/>
+    <rect x="950" y="510" width="40" height="60" fill="#cfcfcf"/>
+    <!-- Tehén -->
+    <ellipse cx="280" cy="610" rx="32" ry="15" fill="#fff"/>
+    <ellipse cx="250" cy="610" rx="12" ry="8" fill="#fff"/>
+    <ellipse cx="310" cy="610" rx="16" ry="8" fill="#fff"/>
+    <ellipse cx="280" cy="628" rx="13" ry="7" fill="#fff"/>
+    <ellipse cx="245" cy="600" rx="8" ry="5" fill="#fff"/>
+    <ellipse cx="245" cy="600" rx="4" ry="2" fill="#a58c8c"/>
+    <circle cx="245" cy="603" r="2" fill="#000"/>
+    <ellipse cx="293" cy="614" rx="7" ry="5" fill="#adadad"/>
+    <!-- Malac -->
+    <ellipse cx="600" cy="635" rx="28" ry="13" fill="#ffd1d1"/>
+    <ellipse cx="623" cy="635" rx="8" ry="7" fill="#ffd1d1"/>
+    <ellipse cx="577" cy="635" rx="8" ry="7" fill="#ffd1d1"/>
+    <ellipse cx="600" cy="646" rx="10" ry="5" fill="#ffd1d1"/>
+    <ellipse cx="600" cy="635" rx="8" ry="6" fill="#ffa7a7"/>
+    <circle cx="600" cy="638" r="2" fill="#a77"/>
+    <!-- Tyúk -->
+    <ellipse cx="820" cy="660" rx="15" ry="7" fill="#ffe89d"/>
+    <ellipse cx="815" cy="664" rx="6" ry="3" fill="#ffe89d"/>
+    <ellipse cx="825" cy="664" rx="6" ry="3" fill="#ffe89d"/>
+    <ellipse cx="820" cy="652" rx="7" ry="6" fill="#fd8f4f"/>
+    <polygon points="820,660 823,669 817,669" fill="#fd8f4f"/>
+    <!-- Kecske -->
+    <ellipse cx="470" cy="650" rx="20" ry="10" fill="#f6f1c7"/>
+    <ellipse cx="490" cy="650" rx="8" ry="6" fill="#f6f1c7"/>
+    <ellipse cx="460" cy="650" rx="8" ry="6" fill="#f6f1c7"/>
+    <ellipse cx="470" cy="658" rx="7" ry="3" fill="#d3cfaa"/>
+    <!-- Kutya -->
+    <ellipse cx="1020" cy="610" rx="18" ry="10" fill="#eed9c1"/>
+    <ellipse cx="1034" cy="610" rx="6" ry="5" fill="#eed9c1"/>
+    <ellipse cx="1007" cy="610" rx="6" ry="5" fill="#eed9c1"/>
+    <ellipse cx="1020" cy="620" rx="8" ry="5" fill="#eed9c1"/>
+    <!-- Csirke -->
+    <ellipse cx="370" cy="670" rx="10" ry="5" fill="#fff3c6"/>
+    <ellipse cx="375" cy="673" rx="5" ry="2" fill="#fff3c6"/>
+    <ellipse cx="365" cy="673" rx="5" ry="2" fill="#fff3c6"/>
+    <ellipse cx="370" cy="665" rx="4" ry="4" fill="#ffcb7b"/>
+    <polygon points="370,670 371,676 369,676" fill="#ffcb7b"/>
+    <!-- Kerítés -->
+    <rect x="850" y="590" width="180" height="10" fill="#b48432"/>
+    <rect x="860" y="590" width="5" height="40" fill="#b48432"/>
+    <rect x="900" y="590" width="5" height="40" fill="#b48432"/>
+    <rect x="940" y="590" width="5" height="40" fill="#b48432"/>
+    <rect x="980" y="590" width="5" height="40" fill="#b48432"/>
+    <rect x="1020" y="590" width="5" height="40" fill="#b48432"/>
+    <rect x="1060" y="590" width="5" height="40" fill="#b48432"/>
+  </svg>
+  <div class="info" id="info"></div>
+  <div class="container">
+    <div class="column" id="szolas-col">
+      <h2>Szólás / Közmondás</h2>
+      <!-- Szólások listája -->
+    </div>
+    <div class="pair-col">
+      <h2>Párosítások</h2>
+      <ul class="pair-list" id="pair-list"></ul>
+    </div>
+    <div class="column" id="jelentes-col">
+      <h2>Jelentés</h2>
+      <!-- Jelentések listája -->
+    </div>
+  </div>
+  <button id="check-btn" disabled>Kiértékelés</button>
+  <button id="next-btn" style="display:none;">Új kör</button>
+  <script>
+    // Szólás-jelentés párok
+    const szolasJelentes = [
+      ["Nem eszik olyan forrón a kását.", "A dolgok nem olyan súlyosak, mint elsőre tűnnek."],
+      ["Lámpás után megy a vak.", "Olyan valaki, aki vakon követ másokat, nem gondolkodik önállóan."],
+      ["Üres kalász fenn hordja a fejét.", "Aki tudatlan, gyakran fennhéjázik."],
+      ["Nagy az Isten állatkertje.", "Sokféle furcsa ember él a világon."],
+      ["Kétszer ad, ki gyorsan ad.", "A gyors segítség többet ér, mint a késlekedő."],
+      ["Ki a kicsit nem becsüli, a nagyot nem érdemli.", "Aki nem értékeli az apró dolgokat, nem érdemli meg a nagyot sem."],
+      ["Aki a virágot szereti, rossz ember nem lehet.", "A természet szeretete jó emberre utal."],
+      ["Többet ésszel, mint erővel.", "Az okosság többet ér, mint a puszta fizikai erő."],
+      ["Néma gyereknek anyja se érti a szavát.", "Ha nem mondod el, mi a bajod, nem segíthetnek."],
+      ["Kutyaharapást szőrével.", "Ugyanazzal a módszerrel gyógyítunk, ami a bajt okozta."],
+      ["Fűt-fát ígér.", "Feleslegesen sokat ígér, de keveset teljesít."],
+      ["Túl szép, hogy igaz legyen.", "Gyanúsan jó helyzet, amiben csalódás lehet."],
+      ["Nem minden papsajt, ami zöld.", "Nem minden olyan, amilyennek látszik."],
+      ["Ki mint él, úgy ítéltetik.", "Az embereket tetteik alapján ítélik meg."],
+      ["Aki nem tud táncolni, ne menjen a táncba.", "Ne vállalkozz olyasmire, amihez nem értesz."],
+      ["Kiönti a fürdővizet a gyerekkel együtt.", "Megszabadul egy problémától, de közben a jót is elveszíti."],
+      ["Nem fenékig tejfel az élet.", "Az életben vannak nehézségek, nem minden tökéletes."],
+      ["Sokat akar a szarka, de nem bírja a farka.", "Túl sokat akar, de nem képes teljesíteni."],
+      ["Könnyű annak a tánc, akinek nem kell ropni.", "Könnyű más dolgáról beszélni, de nehéz megcsinálni."],
+      ["Minden csoda három napig tart.", "Az újdonság varázsa hamar elmúlik."],
+      ["Kinek a pap, kinek a papné.", "Mindenkinek más tetszik."],
+      ["Ez már a kutyának sem kell.", "Teljesen értéktelen dolog."],
+      ["Kéz kezet mos.", "Az emberek egymást segítik, akár titkos módon is."],
+      ["Sokat markol, keveset fog.", "Aki túl sokat akar egyszerre, keveset ér el."],
+      ["Ne szólj szám, nem fáj fejem.", "Ha hallgatsz, nem keveredsz bajba."],
+      ["Jobb egyszer látni, mint százszor hallani.", "A személyes tapasztalat többet ér a hallomásnál."],
+      ["Nem zörög a haraszt, ha a szél nem fújja.", "Minden pletykának van valóságalapja."],
+      ["Eltáncolt a pénze.", "Elköltötte a pénzét mulatozásra."],
+      ["Ágról szakadt.", "Szegény, elhagyatott ember."],
+      ["Magas lóról beszél.", "Fennhéjázó, lenéző stílusban beszél."],
+      ["Kerek perec megmondja.", "Egyenesen, kertelés nélkül közli."],
+      ["Hegyen-völgyön keresztül.", "Nehéz, akadályokkal teli út."],
+      ["Két pofára eszik.", "Falánk, mohó ember."],
+      ["Egyik fülén be, a másikon ki.", "Nem figyel oda arra, amit mondanak neki."],
+      ["Hétpróbás gazember.", "Nagyon tapasztalt, ravasz, rossz ember."],
+      ["Madarat tolláról, embert barátjáról.", "Az ember személyiségéről sokat elárulnak a barátai."],
+      ["Zsákbamacska.", "Ismeretlen, rizikós dolog."],
+      ["Nincs kiút ebből a labirintusból.", "Kilátástalan helyzet."],
+      ["Meglátjuk, mit hoz a szél.", "A jövő bizonytalan, majd kiderül."],
+      ["Egyik kutya, másik eb.", "Nincs lényegi különbség két dolog között."],
+      ["Kicsi ház, nagy szeretet.", "Kis helyen is lehet boldog az ember, ha szeretet van."],
+      ["Késő bánat eb gondolat.", "Utólag már nem segít a sajnálkozás."],
+      ["Kifutott a tej.", "Elrontott, elmulasztott valamit."],
+      ["Két szék közül a pad alá esik.", "Két lehetőség között választva végül egyik sem sikerül."],
+      ["Fából vaskarika.", "Lehetetlen dolog."],
+      ["Aki nem lép egyszerre, nem kap rétest estére.", "Csapatmunka eredményes, különben nem jut jutalom."],
+      ["Szegény ember vízzel főz.", "Szerény lehetőségekből gazdálkodik."],
+      ["Teli hassal könnyű bölcsnek lenni.", "Könnyű okosnak lenni, ha jó helyzetben vagy."],
+      ["Bizonytalan, mint a kutya vacsorája.", "Bizonytalan dolog."],
+      ["Kicsit sárgább, kicsit savanyú, de a miénk.", "Nem tökéletes, de a sajátunk."],
+      ["Ember tervez, Isten végez.", "Az ember elképzel dolgokat, de a végkimenetel bizonytalan."],
+      ["Kicsi a bors, de erős.", "Kis dolgok is nagy hatásúak lehetnek."],
+      ["Ha ló nincs, a szamár is jó.", "Ha nincs jobb, beérjük a rosszabbal."],
+      ["Kétszer mérj, egyszer vágj.", "Gondold át alaposan, mielőtt cselekszel."],
+      ["Aki nem keres, nem talál.", "Erőfeszítés nélkül nincs eredmény."],
+      ["A lónak négy lába van, mégis megbotlik.", "Mindenki követhet el hibát."],
+      ["Kicsi falat, nagy öröm.", "Apró dolgok is örömet okozhatnak."],
+      ["Nem tudja a jobb kéz, mit csinál a bal.", "Összehangolatlan, kaotikus helyzet."],
+      ["Szegény embernek még a kecskéje is bak.", "Minden rossz a szegény embernek jut."],
+      ["Keresztet vet a bolond is.", "Mindenki tudja a legkönnyebb megoldást."],
+      ["Nem jó az ördögöt a falra festeni.", "Ne vésd bele a bajt, ne hozd szóba a rosszat."],
+      ["Kakas kukorékol, de tyúk tojik.", "Aki hangoskodik, nem biztos, hogy a valódi munkát végzi."],
+      ["Kecskére bízta a káposztát.", "Megbízhatatlanra bízza a fontos dolgot."],
+      ["A nagy hal megeszi a kis halat.", "Az erősebb elnyomja a gyengét."],
+      ["Meglátjuk, mi sül ki belőle.", "Várjuk meg, mi lesz az eredmény."],
+      ["Nem minden nap esik az eső.", "Nem mindig van rossz idő, néha jó is."],
+      ["Jobb félni, mint megijedni.", "Óvatosnak lenni jobb, mint később meglepődni."],
+      ["Ki korán kel, maga marad.", "Nem mindig éri meg túlságosan sietni."],
+      ["Nem esik a manna az égből.", "Semmit sem adnak ingyen."],
+      ["Két dudás egy csárdában nem fér meg.", "Két vezető nem tud együttműködni."],
+      ["Kicsi gyerek, kis gond; nagy gyerek, nagy gond.", "A problémák nőnek, ahogy a gyerek is nő."],
+      ["Zöld ágra vergődik.", "Végre elér valamilyen sikert."],
+      ["Nem mind arany, ami fénylik.", "Nem minden az, aminek látszik."],
+      ["Kő kövön nem marad.", "Teljes pusztulás, felfordulás."],
+      ["Hegyek között, völgyek között.", "Nagyon messze, nehezen elérhető helyen."],
+      ["Kézzel-lábbal tiltakozik.", "Nagyon erősen ellenkezik."],
+      ["Megissza a levét.", "Megkapja a büntetését, viseli a következményeket."],
+      ["Farkast kiált.", "Feleslegesen riogat, veszélyt jelez, ami nincs is."],
+      ["Kiönti a bilit.", "Kiborítja a problémát, nyilvánosságra hozza."],
+      ["Kizárja magát a buliból.", "Lemarad valamiről, kimarad a jóból."],
+      ["Kézről kézre jár.", "Sok emberhez eljut, elterjed."],
+      ["Két bolond egy pár.", "Két egyformán furcsa ember egymásra talált."],
+      ["Kicsi, de ügyes.", "Kis termetű, de tehetséges."],
+      ["Kőbe van vésve.", "Változtathatatlan, végleges döntés."],
+      ["Túl sok a jóból.", "Már annyi a jó, hogy kellemetlenné válik."],
+      ["Kézenfekvő megoldás.", "Nyilvánvaló, könnyen elérhető megoldás."],
+      ["Lóg a levegőben.", "Még nem döntötték el, bizonytalan."],
+      ["Kétszer születik, egyszer hal meg.", "Nagyon szerencsés ember."],
+      ["Két szeme van, mégsem lát.", "Nem veszi észre a nyilvánvalót."],
+      ["Kétszínű, mint a kígyó.", "Álnok, csaló ember."],
+      ["Kétszázat mond, százat hisz.", "Túl sokat beszél, de nem mindegyikben hisz."],
+      ["Kéz kezet mos, de tiszta nem lesz.", "Az egymás segítése nem feltétlenül tisztességes."],
+      ["Kiönti a tálat.", "Mindent elmond, kitálal."],
+      ["Kétszer is meggondolja.", "Óvatosan dönt."],
+      ["Kétszer nem lépünk ugyanabba a folyóba.", "Semmi sem ismétlődik pontosan ugyanúgy."],
+      ["Kétszer ad, aki gyorsan ad.", "A gyors segítség többet ér."],
+      ["Kétszer égeti meg magát.", "Kétszer is hibázik ugyanabban."],
+      ["Kétszer nem születik senki.", "Mindenki csak egyszer él."],
+      ["Kétségbe vonja.", "Nem hisz valamiben."],
+      ["Kétségbe esik.", "Nagyon aggódik, elkeseredik."],
+      ["Kézrátétellel gyógyít.", "Különleges módon segít."],
+      ["Kéz alatt adja.", "Titokban, nem hivatalosan intézi."],
+      ["Kézen jár a hír.", "Gyorsan terjed a híresztelés."],
+      ["Kézbe veszi a dolgot.", "Átveszi az irányítást."],
+      ["Kézben tartja az irányítást.", "Rendszeresen ellenőrzi, uralja."],
+      ["Későn kap észbe.", "Lassú felfogóképesség."],
+      ["Késői eső.", "Már nem hasznos."],
+      ["Későn virágzik.", "Későn érik el a sikert."],
+      ["A szó elszáll, írás megmarad.", "Az írás maradandó bizonyíték."],
+      ["Aki másnak vermet ás, maga esik bele.", "Aki rosszat akar másnak, gyakran maga jár pórul."],
+      ["Ki korán kel, aranyat lel.", "A szorgalom meghozza gyümölcsét."],
+      ["Addig nyújtózkodj, ameddig a takaród ér.", "Csak annyit vállalj, amennyit bírsz."],
+      ["Jó pap holtig tanul.", "A tudás soha nem ér véget."],
+      ["Sok lúd disznót győz.", "Az összefogás legyőzheti az erőset is."],
+      ["Jobb ma egy veréb, mint holnap egy túzok.", "A biztos kisebb dolog jobb, mint a bizonytalan nagy."],
+      ["Ki mint vet, úgy arat.", "Tetteid következményeit te viseled."],
+      ["Türelem rózsát terem.", "A türelem jutalma eljön."],
+      ["A puding próbája az evés.", "Valamit csak kipróbálással ismerhetsz meg."],
+      ["Kutyából nem lesz szalonna.", "Az ember alaptermészete nem változik."],
+      ["Jó bornak nem kell cégér.", "Az igazi érték reklám nélkül is látszik."],
+      ["Az idő minden sebet begyógyít.", "Idővel minden elmúlik."],
+      ["Kinek-kinek megvan a maga baja.", "Mindenkinek vannak saját gondjai, problémái."],
+      ["Aki másnak vermet ás, maga esik bele.", "Aki rosszat akar másnak, végül ő maga jár pórul."],
+      ["Addig jár a korsó a kútra, míg el nem törik.", "Ami sokáig ismétlődik, előbb-utóbb baj lesz belőle."],
+      ["Kutyából nem lesz szalonna.", "Az ember alaptermészete nem változik meg."],
+      ["Ki mint vet, úgy arat.", "Aki jól cselekszik, annak jó lesz a jutalma; aki rosszul, annak rossz."],
+      ["Aki mer, az nyer.", "Csak az érhet el sikert, aki kockáztat."],
+      ["Erősebb kutya győz.", "Gyakran nem az igazság, hanem az erő dönt."],
+      ["Nem esik messze az alma a fájától.", "A gyerek hasonlít a szüleire."],
+      ["Lassan járj, tovább érsz.", "A megfontoltság jobb eredményt hoz, mint a kapkodás."],
+      ["Ki korán kel, aranyat lel.", "A szorgalmas, időben cselekvő ember sikeresebb."],
+      ["Nincs rózsa tövis nélkül.", "Minden jónak megvan a maga nehézsége is."],
+      ["Sok lúd disznót győz.", "Több gyenge együtt legyőzhet egy erőset."],
+      ["Aki nem dolgozik, ne is egyék.", "Csak az érdemli meg a javakat, aki dolgozik."],
+      ["Jobb ma egy veréb, mint holnap egy túzok.", "Jobb a biztos kis haszon, mint a bizonytalan nagy."],
+      ["Madarat tolláról, embert barátjáról.", "Az ember megítélhető arról, kikkel barátkozik."],
+      ["Nem minden arany, ami fénylik.", "Ami szépnek tűnik, nem biztos, hogy értékes is."],
+      ["Kétszer ad, ki gyorsan ad.", "A gyors segítség többet ér, mint a késlekedő."],
+      ["Segíts magadon, Isten is megsegít.", "Aki maga is tesz a céljaiért, annak könnyebben segít a sors."],
+      ["Jóból is megárt a sok.", "Még a jó dolgokból is megárt, ha túlzásba visszük."],
+      ["A baj nem jár egyedül.", "A problémák gyakran egymás után jönnek."],
+      ["Aki a kicsit nem becsüli, a nagyot nem érdemli.", "Ha valaki nem értékeli az apró dolgokat, nagyobbakat sem érdemel."],
+      ["Ki tudja, mit hoz a holnap.", "A jövő kiszámíthatatlan."],
+      ["Az idő minden sebet begyógyít.", "Az idő enyhíti a fájdalmat, bánatot."],
+      ["Nem lehet két lovat egy fenékkel megülni.", "Nem lehet egyszerre két dolgot jól csinálni."],
+      ["Ahány ház, annyi szokás.", "Minden ember, család vagy közösség másképp él."],
+      ["Két dudás nem fér meg egy csárdában.", "Két vezető típusú ember nem tud együtt dolgozni."],
+      ["Sok kicsi sokra megy.", "A kis dolgok is nagyra nőhetnek, ha összegyűlnek."],
+      ["A szó elszáll, az írás megmarad.", "A kimondott szó feledhető, az írás bizonyíték."],
+      ["A türelem rózsát terem.", "A kitartás és türelem mindig meghozza gyümölcsét."],
+      ["A rest kétszer fárad.", "A lusta ember többet dolgozik, mert rosszul végzi el először."],
+      ["Aki keres, talál.", "A kitartó ember előbb-utóbb eléri a célját."],
+      ["Kétszer mérj, egyszer vágj.", "Gondolkodj, mielőtt cselekszel."],
+      ["Ne szólj szám, nem fáj fejem.", "Jobb hallgatni, mint bajba kerülni a beszéddel."],
+      ["Nehéz a dolgot elkezdeni, de még nehezebb abbahagyni.", "A szokásokhoz és tevékenységekhez könnyen hozzászokunk."],
+      ["Nem eszik olyan forrón a kását.", "A helyzetek általában nem olyan rosszak, mint elsőre tűnnek."],
+      ["Lámpás után megy a vak.", "A tudatlan az okosabbtól tanul."],
+      ["Üres kalász fenn hordja a fejét.", "Az üresfejű ember nagyképű."],
+      ["Nagy az Isten állatkertje.", "Sokféle furcsa ember él a világon."],
+      ["Aki a virágot szereti, rossz ember nem lehet.", "Aki képes szeretni a szépet, abban jóság is van."],
+      ["Többet ésszel, mint erővel.", "Az okosság gyakran többet ér, mint a fizikai erő."],
+      ["Néma gyereknek anyja se érti a szavát.", "Ha nem szólsz, nem tudnak segíteni neked."],
+      ["Kutyaharapást szőrével.", "A bajt ugyanazzal lehet orvosolni, ami okozta."],
+      ["Fűt-fát ígér.", "Mindenfélét megígér, de nem tartja be."],
+      ["Túl szép, hogy igaz legyen.", "Ha valami túl tökéletesnek tűnik, gyanús."],
+      ["Nem minden papsajt, ami zöld.", "Nem minden olyan, amilyennek látszik."],
+      ["Sok beszéd szegénység jele.", "Aki sokat beszél, gyakran keveset tud."],
+      ["Aki szelet vet, vihart arat.", "Aki bajt okoz, még nagyobb bajt kap vissza."],
+      ["Aki nem lép egyszerre, nem kap rétest estére.", "Aki nem követi a szabályokat, kimarad a jutalomból."],
+      ["Kicsi a bors, de erős.", "A kicsi is lehet nagy hatású."],
+      ["Ki mint él, úgy ítéltetik.", "Mindenki azt kapja vissza, amit másoknak adott."],
+      ["Aki nem tud táncolni, ne menjen a táncba.", "Ne vállalkozz olyanra, amihez nem értesz."],
+      ["Kiönti a fürdővizet a gyerekkel együtt.", "A rosszat eltávolítva a jót is kidobja."],
+      ["Nem fenékig tejfel az élet.", "Az életben vannak nehézségek is."],
+      ["Sokat akar a szarka, de nem bírja a farka.", "Aki túl sokat akar, végül semmit sem ér el."],
+      ["Könnyű annak a tánc, akinek nem kell ropni.", "Könnyű mások dolgát kívülről bírálni."],
+      ["Minden csoda három napig tart.", "A különleges dolgok hatása hamar elmúlik."],
+      ["Kinek a pap, kinek a papné.", "Mindenkinek más tetszik, más az ízlése."],
+      ["Ez már a kutyának sem kell.", "Valami teljesen értéktelenné vált."],
+      ["Kéz kezet mos.", "Az emberek kölcsönösen segítik egymást (néha önérdekből)."],
+      ["Amit ma megtehetsz, ne halaszd holnapra.", "Ne halogasd a feladataidat."],
+      ["Nem lehet két lovat egy fenékkel megülni.", "Nem lehet egyszerre két dolgot jól csinálni, két irányba menni."],
+      ["Addig jár a korsó a kútra, míg el nem törik.", "Ha valamit túl sokszor, felelőtlenül teszünk, végül baj történik."],
+      ["Nem minden arany, ami fénylik.", "Nem minden értékes, ami annak látszik; a külső megtéveszthet."],
+      ["A szó elszáll, az írás megmarad.", "A kimondott szó feledhető, de az írás bizonyítékként megmarad."],
+      ["A rest kétszer fárad.", "A lusta ember végül többet dolgozik, mert elrontja a munkát vagy későn kezd hozzá."],
+      ["A türelem rózsát terem.", "Aki türelmes, az eléri célját, a várakozás meghozza gyümölcsét."],
+      ["Aki keres, talál.", "Aki kitartóan próbálkozik, előbb-utóbb sikerrel jár."],
+      ["Aki mer, az nyer.", "Csak az juthat előbbre, aki vállalja a kockázatot."],
+      ["A baj nem jár egyedül.", "Ha egyszer baj van, gyakran újabb nehézségek követik."],
+      ["Az idő minden sebet begyógyít.", "Az idő múlása enyhíti a fájdalmat és a bánatot."]
+    ];
+
+    // Egy körben 4 szólás + 6 jelentés (ebből 2 hamis)
+    // Véletlenszerűen választunk
+    function getRoundData() {
+      const shuffledPairs = szolasJelentes
+        .map((p, idx) => ({szolas: p[0], jelentes: p[1], idx}))
+        .sort(() => Math.random() - 0.5);
+
+      const roundSzolas = shuffledPairs.slice(0,4);
+      const correctJelentesek = roundSzolas.map(x => ({text: x.jelentes, szolasIdx: x.idx}));
+      // Hamis jelentések: random, de nem a helyesek közül
+      let hamisPool = szolasJelentes
+        .map((p, idx) => ({text: p[1], szolasIdx: idx}))
+        .filter(j => !correctJelentesek.find(cj => cj.text === j.text));
+      hamisPool = hamisPool.sort(() => Math.random() - 0.5);
+      let hamisJelentesek = hamisPool.slice(0,2);
+      // 6 jelentés (keverve)
+      const allJelentesek = [...correctJelentesek, ...hamisJelentesek].sort(() => Math.random()-0.5);
+      return {
+        szolasok: roundSzolas,
+        jelentesek: allJelentesek
+      };
+    }
+
+    let currentRound = null;
+    let pairs = []; // [{szolasIdx, jelentesIdx, szolas, jelentes}]
+    let selectedSzolas = null;
+    let selectedJelentes = null;
+    let evaluated = false;
+
+    function renderSzolasok() {
+      const col = document.getElementById('szolas-col');
+      col.innerHTML = '<h2>Szólás / Közmondás</h2>';
+      currentRound.szolasok.forEach((s, i) => {
+        const disabled = pairs.find(p => p.szolasIdx === s.idx) ? 'disabled' : '';
+        const selected = selectedSzolas === s.idx ? 'selected' : '';
+        col.innerHTML +=
+          `<div class="szolas ${disabled} ${selected}" data-idx="${s.idx}">${s.szolas}</div>`;
+      });
+    }
+    function renderJelentesek() {
+      const col = document.getElementById('jelentes-col');
+      col.innerHTML = '<h2>Jelentés</h2>';
+      currentRound.jelentesek.forEach((j, i) => {
+        const disabled = pairs.find(p => p.jelentesIdx === j.szolasIdx) ? 'disabled' : '';
+        const selected = selectedJelentes === j.szolasIdx ? 'selected' : '';
+        col.innerHTML +=
+          `<div class="jelentes ${disabled} ${selected}" data-idx="${j.szolasIdx}">${j.text}</div>`;
+      });
+    }
+    function renderPairs() {
+      const list = document.getElementById('pair-list');
+      list.innerHTML = '';
+      pairs.forEach((pair, i) => {
+        let itemClass = "pair-item";
+        if (evaluated) {
+          // szolasJelentes[pair.szolasIdx][1] === pair.jelentes
+          const helyesJelentes = szolasJelentes[pair.szolasIdx][1];
+          itemClass += (pair.jelentes === helyesJelentes) ? " correct" : " incorrect";
+        }
+        list.innerHTML +=
+          `<li class="${itemClass}">
+            <span class="pair-szolas">${pair.szolas}</span>
+            <span class="pair-jelentes">${pair.jelentes}</span>
+            ${!evaluated ? `<button class="pair-remove" data-pair="${i}">✕</button>` : ''}
+          </li>`;
+      });
+    }
+    function updateInfo() {
+      const info = document.getElementById('info');
+      if (!evaluated) {
+        if (pairs.length < 4) {
+          info.textContent = "Kattints egy szólásra, majd egy jelentésre, hogy párosítsd őket!";
+        } else {
+          info.textContent = "Kattints a Kiértékelés gombra!";
+        }
+      } else {
+        info.textContent = "Zöld: helyes párosítás, piros: hibás párosítás.";
+      }
+    }
+    function enableCheckBtn() {
+      document.getElementById('check-btn').disabled = (pairs.length < 4 || evaluated);
+    }
+    function renderAll() {
+      renderSzolasok();
+      renderJelentesek();
+      renderPairs();
+      enableCheckBtn();
+      updateInfo();
+      document.getElementById('next-btn').style.display = evaluated ? "" : "none";
+      document.getElementById('check-btn').style.display = evaluated ? "none" : "";
+    }
+    function resetSelections() {
+      selectedSzolas = null;
+      selectedJelentes = null;
+    }
+    function startNewRound() {
+      currentRound = getRoundData();
+      pairs = [];
+      resetSelections();
+      evaluated = false;
+      renderAll();
+    }
+
+    // Event delegation
+    document.addEventListener('click', function(e) {
+      // Szólás kiválasztás
+      if (e.target.classList.contains('szolas') && !e.target.classList.contains('disabled') && !evaluated) {
+        selectedSzolas = parseInt(e.target.dataset.idx, 10);
+        selectedJelentes = null;
+        renderAll();
+        return;
+      }
+      // Jelentés kiválasztás
+      if (e.target.classList.contains('jelentes') && !e.target.classList.contains('disabled') && !evaluated && selectedSzolas !== null) {
+        selectedJelentes = parseInt(e.target.dataset.idx, 10);
+        // Megkeressük a szólást
+        const sz = currentRound.szolasok.find(s => s.idx === selectedSzolas);
+        // Jelentés
+        const j = currentRound.jelentesek.find(jel => jel.szolasIdx === selectedJelentes);
+        // Felveszünk egy párosítást
+        pairs.push({
+          szolasIdx: sz.idx,
+          jelentesIdx: j.szolasIdx,
+          szolas: sz.szolas,
+          jelentes: j.text
+        });
+        resetSelections();
+        renderAll();
+        return;
+      }
+      // Párosítás törlése
+      if (e.target.classList.contains('pair-remove') && !evaluated) {
+        const idx = parseInt(e.target.dataset.pair, 10);
+        pairs.splice(idx,1);
+        renderAll();
+        return;
+      }
+      // Új kör gomb
+      if (e.target.id === 'next-btn') {
+        startNewRound();
+        return;
+      }
+    });
+
+    // Kiértékelés gomb
+    document.getElementById('check-btn').onclick = function() {
+      evaluated = true;
+      renderAll();
+    };
+
+    // Indítás
+    startNewRound();
+  </script>
+</body>
+</html>
